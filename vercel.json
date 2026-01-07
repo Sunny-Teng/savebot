@@ -1,0 +1,13 @@
+{
+  "functions": {
+    "api/webhook.ts": {
+      "maxDuration": 30
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/export",
+      "schedule": "0 0 * * 0"
+    }
+  ]
+}
