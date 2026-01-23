@@ -333,6 +333,30 @@ export async function expandUrl(shortUrl: string): Promise<string> {
   }
 }
 
+/**
+ * Fetch restaurant name from Google Maps page by extracting it from the HTML title.
+ * Google Maps page titles follow the format: "Restaurant Name - Google Maps" or "Restaurant Name - Google 地圖"
+ */
+export async function fetchGoogleMapsPlaceName(url: string): Promise<string | null> {
+  try {
+    const title = await fetchPageTitle(url);
+    if (!title) return null;
+
+    // Title format: "Restaurant Name - Google Maps" or "Restaurant Name - Google 地圖"
+    const match = title.match(/^(.+?)\s*[-–—]\s*Google\s*(Maps|地圖)/i);
+    if (match && match[1]) {
+      return match[1].trim();
+    }
+
+    // Fallback: just remove " - Google Maps" suffix if present
+    const cleanedTitle = title.replace(/\s*[-–—]\s*Google\s*(Maps|地圖).*$/i, '').trim();
+    return cleanedTitle || null;
+  } catch (error) {
+    console.error('Failed to fetch Google Maps place name:', error);
+    return null;
+  }
+}
+
 // Fetch page title (for unknown URL classification) with SSRF protection
 export async function fetchPageTitle(url: string): Promise<string | null> {
   // Validate URL before fetching

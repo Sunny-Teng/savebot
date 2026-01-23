@@ -1,4 +1,5 @@
 import type { ParsedUrl, UrlType, RestaurantData } from '../_types/index.js';
+import { fetchGoogleMapsPlaceName } from '../_lib/scraper.js';
 
 // URL regex pattern
 const URL_REGEX = /(https?:\/\/[^\s]+)/gi;
@@ -132,8 +133,17 @@ export function classifyUrl(url: string): ParsedUrl {
   }
 }
 
+/**
+ * Check if a string is a Google Maps encoded place identifier rather than a restaurant name.
+ * These IDs start with 'Eg' and contain only base64 URL-safe characters.
+ */
+function isEncodedPlaceId(str: string): boolean {
+  // Encoded IDs: start with 'Eg', only base64 URL-safe chars, length 40-70
+  return /^Eg[A-Za-z0-9_-]{38,68}$/.test(str);
+}
+
 // Parse Google Maps URL to extract place data
-export function parseGoogleMapsUrl(url: string): RestaurantData | null {
+export async function parseGoogleMapsUrl(url: string): Promise<RestaurantData | null> {
   try {
     const urlObj = new URL(url);
 
@@ -221,7 +231,21 @@ export function parseGoogleMapsUrl(url: string): RestaurantData | null {
     // Try to extract name from /place/Name/ format
     const placeNameMatch = pathname.match(/\/place\/([^/@]+)/);
     if (placeNameMatch) {
-      name = decodeURIComponent(placeNameMatch[1].replace(/\+/g, ' '));
+      const extractedName = decodeURIComponent(placeNameMatch[1].replace(/\+/g, ' '));
+      // Only use extracted name if it's not an encoded place ID
+      if (!isEncodedPlaceId(extractedName)) {
+        name = extractedName;
+      }
+    }
+
+    // If no valid name found (or name is encoded ID), fallback to scraping the page title
+    if (!name) {
+      console.log('parseGoogleMapsUrl: name not found in URL, falling back to page scraping');
+      const scrapedName = await fetchGoogleMapsPlaceName(url);
+      if (scrapedName) {
+        name = scrapedName;
+        console.log('parseGoogleMapsUrl: scraped name:', scrapedName);
+      }
     }
 
     // Log the parsing result for debugging
