@@ -41,7 +41,7 @@ export async function handleRestaurantUrl(
   const replyToken = event.replyToken;
 
   // Parse Google Maps URL (use full URL to extract all data)
-  const placeData = parseGoogleMapsUrl(url);
+  const placeData = await parseGoogleMapsUrl(url);
   if (!placeData) {
     await replyText(replyToken, t('url.parseError'));
     return;
