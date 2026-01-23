@@ -230,22 +230,30 @@ export async function parseGoogleMapsUrl(url: string): Promise<RestaurantData | 
 
     // Try to extract name from /place/Name/ format
     const placeNameMatch = pathname.match(/\/place\/([^/@]+)/);
+    let nameFromUrlPath = '';
     if (placeNameMatch) {
       const extractedName = decodeURIComponent(placeNameMatch[1].replace(/\+/g, ' '));
       // Only use extracted name if it's not an encoded place ID
       if (!isEncodedPlaceId(extractedName)) {
-        name = extractedName;
+        nameFromUrlPath = extractedName;
       }
     }
 
-    // If no valid name found (or name is encoded ID), fallback to scraping the page title
-    if (!name) {
-      console.log('parseGoogleMapsUrl: name not found in URL, falling back to page scraping');
+    // Priority order for name:
+    // 1. Name from URL path (most reliable if not encoded)
+    // 2. Scraped page title (reliable fallback)
+    // 3. Name parsed from ?q= parameter (often mixed with address, less reliable)
+    if (nameFromUrlPath) {
+      name = nameFromUrlPath;
+    } else {
+      // Try scraping the page title - more reliable than ?q= parsing
+      console.log('parseGoogleMapsUrl: name not in URL path, trying page title scraping');
       const scrapedName = await fetchGoogleMapsPlaceName(url);
       if (scrapedName) {
         name = scrapedName;
         console.log('parseGoogleMapsUrl: scraped name:', scrapedName);
       }
+      // If scraping failed, keep the name parsed from ?q= (may be imperfect but better than nothing)
     }
 
     // Log the parsing result for debugging
