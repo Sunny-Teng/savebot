@@ -345,12 +345,23 @@ export async function fetchGoogleMapsPlaceName(url: string): Promise<string | nu
     // Title format: "Restaurant Name - Google Maps" or "Restaurant Name - Google 地圖"
     const match = title.match(/^(.+?)\s*[-–—]\s*Google\s*(Maps|地圖)/i);
     if (match && match[1]) {
-      return match[1].trim();
+      const name = match[1].trim();
+      // Reject if the "name" is just Google branding
+      if (/^Google\s*(Maps|地圖)?$/i.test(name)) {
+        return null;
+      }
+      return name;
     }
 
     // Fallback: just remove " - Google Maps" suffix if present
     const cleanedTitle = title.replace(/\s*[-–—]\s*Google\s*(Maps|地圖).*$/i, '').trim();
-    return cleanedTitle || null;
+
+    // Reject generic Google titles (no restaurant name found)
+    if (!cleanedTitle || /^Google\s*(Maps|地圖)?$/i.test(cleanedTitle)) {
+      return null;
+    }
+
+    return cleanedTitle;
   } catch (error) {
     console.error('Failed to fetch Google Maps place name:', error);
     return null;
