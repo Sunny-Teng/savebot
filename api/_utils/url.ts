@@ -142,6 +142,39 @@ function isEncodedPlaceId(str: string): boolean {
   return /^Eg[A-Za-z0-9_-]{38,68}$/.test(str);
 }
 
+/**
+ * Check if a string looks like a valid restaurant name vs. an address or garbage.
+ * Used to determine if we should fallback to page scraping.
+ */
+function isLikelyRestaurantName(name: string): boolean {
+  if (!name || name.length < 2) {
+    return false;
+  }
+
+  // Reject if it looks like an English address
+  if (/\b(Section|District|Road|Rd|Street|St|Avenue|Ave|City|County|Taiwan|Taipei|New Taipei|Taichung|Kaohsiung)\b/i.test(name)) {
+    return false;
+  }
+
+  // Reject if starts with address components (號, 樓, 攤位 preceded by numbers)
+  if (/^\d+\s*號|^\d+\s*攤位|^\d+\s*樓/.test(name)) {
+    return false;
+  }
+
+  // Reject if it's primarily just address components (postal code + city + district + road + number)
+  // This pattern matches strings that are mostly Chinese address format
+  if (/^[\d\s]+[台臺]?灣?[縣市]/.test(name)) {
+    return false;
+  }
+
+  // Reject if it contains only numbers, spaces, and common address suffixes
+  if (/^[\d\s台臺灣北中南東西市區縣鄉鎮村里路街巷弄段號樓層F]+$/i.test(name)) {
+    return false;
+  }
+
+  return true;
+}
+
 // Parse Google Maps URL to extract place data
 export async function parseGoogleMapsUrl(url: string): Promise<RestaurantData | null> {
   try {
@@ -238,14 +271,24 @@ export async function parseGoogleMapsUrl(url: string): Promise<RestaurantData | 
       }
     }
 
-    // If no valid name found (or name is encoded ID), fallback to scraping the page title
-    if (!name) {
-      console.log('parseGoogleMapsUrl: name not found in URL, falling back to page scraping');
+    // Store URL-parsed name as fallback (may be address or garbage)
+    const urlParsedName = name;
+
+    // If no valid name found OR name looks like an address, fallback to scraping the page title
+    if (!name || !isLikelyRestaurantName(name)) {
+      console.log('parseGoogleMapsUrl: name missing or invalid, falling back to page scraping', {
+        urlParsedName: urlParsedName?.substring(0, 30),
+        isValid: name ? isLikelyRestaurantName(name) : false,
+      });
       const scrapedName = await fetchGoogleMapsPlaceName(url);
       if (scrapedName) {
         name = scrapedName;
         console.log('parseGoogleMapsUrl: scraped name:', scrapedName);
+      } else if (!urlParsedName) {
+        // Only use URL-parsed name if scraper failed AND we have something
+        name = '';
       }
+      // If scraper failed but we have urlParsedName, keep it as last resort (already in name)
     }
 
     // Log the parsing result for debugging
